@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Restaurant {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  categories Category[]
+  items      Item[]
+}
+
+model Category {
+  id             String       @id @default(cuid())
+  restaurantId   String
+  name           String
+  image          String?
+  description    String?
+  taxApplicable  Boolean      @default(false)
+  taxPercentage  Float?
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  restaurant     Restaurant   @relation(fields: [restaurantId], references: [id])
+  subcategories  Subcategory[]
+  items          Item[]       @relation("CategoryItems")
+
+  @@unique([restaurantId, name])
+  @@index([restaurantId])
+}
+
+model Subcategory {
+  id             String   @id @default(cuid())
+  categoryId     String
+  name           String
+  image          String?
+  description    String?
+  taxApplicable  Boolean?
+  taxPercentage  Float?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  category       Category @relation(fields: [categoryId], references: [id])
+  items          Item[]   @relation("SubcategoryItems")
+
+  @@unique([categoryId, name])
+  @@index([categoryId])
+}
+
+model Item {
+  id                  String        @id @default(cuid())
+  restaurantId        String
+  name                String
+  description         String?
+  image               String?
+  isActive            Boolean       @default(true)
+  pricingType         PricingType
+  pricingConfig       Json
+  hasAvailability     Boolean       @default(false)
+  availabilityConfig  Json?
+  supportsAddons      Boolean       @default(false)
+  addons              Json?
+  taxApplicable       Boolean       @default(false)
+  taxPercentage       Float?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  categoryId     String?
+  subcategoryId  String?
+  category       Category?     @relation("CategoryItems", fields: [categoryId], references: [id])
+  subcategory    Subcategory?  @relation("SubcategoryItems", fields: [subcategoryId], references: [id])
+  
+  restaurant     Restaurant    @relation(fields: [restaurantId], references: [id])
+  bookings       Booking[]
+
+  @@unique([categoryId, name], name: "unique_category_item")
+  @@unique([subcategoryId, name], name: "unique_subcategory_item")
+  @@index([restaurantId])
+  @@index([categoryId])
+  @@index([subcategoryId])
+}
+
+model Booking {
+  id          String       @id @default(cuid())
+  itemId      String
+  customerId  String
+  startTime   DateTime
+  endTime     DateTime
+  duration    Float
+  price       Float
+  status      BookingStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+
+  item        Item         @relation(fields: [itemId], references: [id])
+
+  @@unique([itemId, startTime, endTime])
+  @@index([itemId])
+}
+
+enum PricingType {
+  STATIC
+  TIERED
+  COMPLIMENTARY
+  DISCOUNTED
+  DYNAMIC
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
